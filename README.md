@@ -74,3 +74,10 @@ Monitoramento por turno, estado Tracker, origem GPS, velocidade, bateria e últi
 - Clique no mapa de Pontos preenche latitude/longitude; Roteiros mantém pontos numerados e linha tracejada (ordem, não rota navegável); Monitoramento mostra situação no clique do marcador.
 - O Google Maps pode gerar cobrança conforme uso; configure limites e alertas no Google Cloud. Na VPS, acrescente as variáveis ao `.env` e recrie o contêiner (`docker compose up -d --build`).
 - Revisão pré-publicação: mensagens em português para falta de rede, tempo esgotado e resposta 5xx/não JSON; falha de carregamento não fica como "Carregando…" nem como lista vazia; confirmação antes de publicar versão, inativar programação, gerar rondas dos próximos 7 dias e inativar cadastro; mensagens de sucesso/erro anunciadas a leitores de tela; menu lateral móvel fecha com Esc e, fechado, sai da ordem de foco; tela de contingência (`app/error.jsx`) em falhas de renderização.
+
+## V1.8.0 — Estados operacionais do Tracker
+- Monitoramento consome `tracker_status_v2` (online, sincronizando, pausado, GPS degradado/desatualizado/indisponível, aguardando GPS/Tracker, sem comunicação, fora de turno). Valor desconhecido ou ausente recai no `tracker_status` legado e, sem ambos, na regra antiga por idade do último recebimento.
+- Situação operacional (crítico, atraso, andamento) continua priorizada e é exibida separada da coluna Tracker; turno encerrado sempre aparece como Fora de turno.
+- Novas colunas: Tracker (com "Pausa informada" quando `pausado_operador`) e Versão / Build do app; idades da posição e do último contato (`tracker_posicao_idade_s`, `tracker_contato_idade_s`) calculadas pelo servidor, não em tempo real.
+- Indicadores: Online, GPS pausado, Sincronizando, GPS degradado (inclui desatualizado) e Sem comunicação — este conta o estado do Tracker e, para aparelhos sem status v2, a regra legada, coerente com a tabela.
+- Requer a Edge Function `rondas-monitoramento` com os campos v2; sem eles a tela exibe "—" e mantém o comportamento anterior. Sem alteração de banco nesta versão do frontend.
