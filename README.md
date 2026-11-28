@@ -87,3 +87,8 @@ Monitoramento por turno, estado Tracker, origem GPS, velocidade, bateria e últi
 - O trajeto liga apenas amostras consecutivas com até 5 minutos de intervalo; não representa navegação nem percurso confirmado. Verde: primeira posição; vermelho: última.
 - "Consultar auditoria" exibe a linha do tempo do turno (início/encerramento, pausas e retomadas da telemetria e do aparelho), distinguindo horário informado pelo aparelho do registro no servidor.
 - Nova rota `/api/historico` encaminha somente as ações de leitura `postos`, `turnos`, `trajeto` e `auditoria` para a Edge Function `rondas-historico`, com a sessão da Central; demais ações retornam 400. Requer a função publicada no Supabase; retenção GPS de sete dias definida no backend.
+
+## V1.9.1 — Perfil confirmado no proxy
+- Toda rota de dados (`central`, `dashboard`, `pontos`, `roteiros`, `irregularidades`, `validacoes`, `gestao`, `monitoramento`, `historico` e ações genéricas de `auth`) confirma o perfil em `rondas-auth` (`me`) antes de encaminhar; perfis diferentes de admin/central recebem 403 "Acesso exclusivo da Central" sem que a Edge Function de dados seja chamada. Sessão inválida na confirmação retorna o status do Supabase (401).
+- Cache em memória de 60 s por hash SHA-256 do token (nunca além do `exp` do token; até 1.000 entradas): a atualização automática do Monitoramento (15 s) não gera uma consulta de perfil a cada ciclo. Mudança de perfil de um usuário logado passa a valer em até 60 s ou no próximo token.
+- Defesa em profundidade: as Edge Functions continuam responsáveis pela autorização. Sem alteração de banco ou de Edge Functions.
