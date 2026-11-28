@@ -16,3 +16,5 @@
 
 /* V1.7.0 — menu móvel fechado fora da ordem de foco */
 @media(max-width:850px){.sidebar:not(.open){visibility:hidden;transition:transform .2s,visibility 0s .2s}.sidebar.open{visibility:visible;transition:transform .2s}}
+
+.audit-timeline{list-style:none;padding:0 0 0 12px;margin:16px 0;border-left:2px solid #dce4ed}.audit-timeline li{position:relative;display:grid;gap:5px;margin:0 0 16px;padding:0 0 12px 12px;border-bottom:1px solid #dce4ed}.audit-timeline li::before{content:'';position:absolute;left:-18px;top:5px;width:10px;height:10px;border-radius:50%;background:#0b2942}.audit-timeline span,.audit-timeline small{color:#52667a;font-size:12px}
