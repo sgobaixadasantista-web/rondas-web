@@ -81,3 +81,9 @@ Monitoramento por turno, estado Tracker, origem GPS, velocidade, bateria e últi
 - Novas colunas: Tracker (com "Pausa informada" quando `pausado_operador`) e Versão / Build do app; idades da posição e do último contato (`tracker_posicao_idade_s`, `tracker_contato_idade_s`) calculadas pelo servidor, não em tempo real.
 - Indicadores: Online, GPS pausado, Sincronizando, GPS degradado (inclui desatualizado) e Sem comunicação — este conta o estado do Tracker e, para aparelhos sem status v2, a regra legada, coerente com a tabela.
 - Requer a Edge Function `rondas-monitoramento` com os campos v2; sem eles a tela exibe "—" e mantém o comportamento anterior. Sem alteração de banco nesta versão do frontend.
+
+## V1.9.0 — Histórico GPS e auditoria do turno
+- Botão "Histórico GPS" no Monitoramento abre consulta por posto e período (24 h, 3 ou 7 dias), lista de turnos com posições e trajeto do turno no mapa (Google Maps com fallback OSM) com tabela paginada de 20 posições (captura, recebimento, atraso, precisão, velocidade, coordenadas, Localizar).
+- O trajeto liga apenas amostras consecutivas com até 5 minutos de intervalo; não representa navegação nem percurso confirmado. Verde: primeira posição; vermelho: última.
+- "Consultar auditoria" exibe a linha do tempo do turno (início/encerramento, pausas e retomadas da telemetria e do aparelho), distinguindo horário informado pelo aparelho do registro no servidor.
+- Nova rota `/api/historico` encaminha somente as ações de leitura `postos`, `turnos`, `trajeto` e `auditoria` para a Edge Function `rondas-historico`, com a sessão da Central; demais ações retornam 400. Requer a função publicada no Supabase; retenção GPS de sete dias definida no backend.
