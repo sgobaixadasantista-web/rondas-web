@@ -1,0 +1,22 @@
+services:
+  web:
+    build: .
+    container_name: ccs360-rondas-web
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8787:8787"
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true

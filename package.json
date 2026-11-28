@@ -1,0 +1,20 @@
+{
+  "name": "ccs360-rondas-web",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 8787",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 8787",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "lucide-react": "0.468.0",
+    "leaflet": "1.9.4",
+    "qrcode": "1.5.4"
+  }
+}
