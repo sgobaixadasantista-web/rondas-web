@@ -92,3 +92,7 @@ Monitoramento por turno, estado Tracker, origem GPS, velocidade, bateria e últi
 - Toda rota de dados (`central`, `dashboard`, `pontos`, `roteiros`, `irregularidades`, `validacoes`, `gestao`, `monitoramento`, `historico` e ações genéricas de `auth`) confirma o perfil em `rondas-auth` (`me`) antes de encaminhar; perfis diferentes de admin/central recebem 403 "Acesso exclusivo da Central" sem que a Edge Function de dados seja chamada. Sessão inválida na confirmação retorna o status do Supabase (401).
 - Cache em memória de 60 s por hash SHA-256 do token (nunca além do `exp` do token; até 1.000 entradas): a atualização automática do Monitoramento (15 s) não gera uma consulta de perfil a cada ciclo. Mudança de perfil de um usuário logado passa a valer em até 60 s ou no próximo token.
 - Defesa em profundidade: as Edge Functions continuam responsáveis pela autorização. Sem alteração de banco ou de Edge Functions.
+
+## V1.9.2 — Filtros hierárquicos no Monitoramento
+- Trecho → Unidade → Posto em cascata (`cascadeOptions` em `lib/monitor.mjs`): Unidade lista apenas as do trecho escolhido; Posto, apenas os do trecho/unidade. Trocar o Trecho limpa Unidade e Posto; trocar a Unidade limpa o Posto. Ordenação numérica em pt-BR (P-2 antes de P-10).
+- Visão geral e Rondas já usavam filtros em cascata; Histórico GPS mantém seleção direta por posto.
