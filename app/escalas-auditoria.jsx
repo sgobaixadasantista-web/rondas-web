@@ -1,7 +1,7 @@
 'use client';
 import {useState,useEffect,useRef} from 'react';
 import {RefreshCw} from 'lucide-react';
-const actions={criar_equipe:'Criação de equipe',editar_equipe:'Edição de equipe',criar_escala:'Criação de escala',encerrar_escala:'Encerramento de vigência'};
+const actions={criar_equipe:'Criação de equipe',editar_equipe:'Edição de equipe',criar_escala:'Criação de escala',encerrar_escala:'Encerramento de vigência',substituir_escala:'Substituição de escala'};
 const fmt=v=>new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
 export default function AuditoriaEscalas({unidade,call,onAuthError}){
  const [rows,R]=useState([]),[page,P]=useState(1),[more,M]=useState(false),[busy,B]=useState(true),[error,E]=useState(''),[detail,D]=useState(null);
