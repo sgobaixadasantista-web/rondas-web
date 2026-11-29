@@ -11,7 +11,7 @@ Deno.serve(async req=>{try{
  const who=await auth.json();if(!["admin","central"].includes(who.papel)||!uuid(who.user_id))return out(403,{error:"Acesso negado"});
  const reader=req.body?.getReader();let size=0;const chunks:Uint8Array[]=[];if(reader){while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>16000){await reader.cancel();return out(413,{error:"Requisição grande"})}chunks.push(value)}}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}const raw=new TextDecoder().decode(bytes);
  let b;try{b=JSON.parse(raw)}catch{return out(400,{error:"JSON inválido"})}
- if(!["opcoes","listar","criar_equipe","criar_escala","calendario","encerrar_escala","editar_equipe","auditoria"].includes(b?.action))return out(400,{error:"Ação inválida"});
+ if(!["opcoes","listar","criar_equipe","criar_escala","calendario","encerrar_escala","editar_equipe","auditoria","substituir_escala"].includes(b?.action))return out(400,{error:"Ação inválida"});
  const result=await db.begin(async tx=>{
  const [profile]=await tx`select papel from rondas.perfis where user_id=${who.user_id}::uuid and ativo and papel in ('admin','central') for share`;
  if(!profile)throw new Fail(403,"Acesso negado");
@@ -43,6 +43,28 @@ Deno.serve(async req=>{try{
    }
    const [row]=await tx`update rondas.equipes set nome=${b.nome.trim().toUpperCase()},ativo=${b.ativo} where id=${old.id}::uuid returning *`;
    await audit("editar_equipe","equipes",row.id,null,row,old);return {row};
+ }
+ if(b.action==="substituir_escala"){
+   if(!uuid(b.escala_id)||!date(b.vigencia_inicio)||b.vigencia_inicio<=today.dia||typeof b.justificativa!=="string"||b.justificativa.trim().length<10||b.justificativa.trim().length>1000||!Number.isInteger(b.tolerancia_min)||b.tolerancia_min<0||b.tolerancia_min>120)throw new Fail(400,"Informe data futura, tolerância e justificativa de 10 a 1000 caracteres");
+   const [old]=await tx`select e.*,e.vigencia_inicio::text inicio_texto from rondas.escalas_operacionais e where e.id=${b.escala_id}::uuid and e.unidade_id=${unit.id}::uuid for update`;
+   if(!old)throw new Fail(404,"Escala indisponível");
+   if(!old.posto_id||old.vigencia_fim!==null||old.inicio_texto>today.dia)throw new Fail(409,"Substituição disponível apenas para escala vigente de posto com fim indeterminado");
+   if(!(await tx`select id from rondas.postos where id=${old.posto_id}::uuid and unidade_id=${unit.id}::uuid and ativo for share`).length)throw new Fail(409,"Posto indisponível");
+   const ids=[b.equipe_alfa_id,b.equipe_bravo_id,b.equipe_charlie_id,b.equipe_delta_id];
+   if(ids.some(x=>!uuid(x))||new Set(ids).size!==4)throw new Fail(400,"Selecione quatro equipes distintas");
+   for(const id of ids)if(!(await tx`select id from rondas.equipes where id=${id}::uuid and unidade_id=${unit.id}::uuid and ativo for share`).length)throw new Fail(400,"Equipe inválida para unidade");
+   const conflict=await tx`select id from rondas.escalas_operacionais where unidade_id=${unit.id}::uuid and id<>${old.id}::uuid and ((posto_id=${old.posto_id}::uuid and daterange(vigencia_inicio,vigencia_fim,'[]') && daterange(${b.vigencia_inicio}::date-1,null,'[]')) or (posto_id is null and inicio_diurno<>${old.inicio_diurno}::time and daterange(vigencia_inicio,vigencia_fim,'[]') && daterange(${b.vigencia_inicio}::date-1,${b.vigencia_inicio}::date,'[]')))`;
+   if(conflict.length)throw new Fail(409,"Há escalas conflitantes; revise a cobertura antes da substituição");
+   const [closed]=await tx`update rondas.escalas_operacionais set vigencia_fim=${b.vigencia_inicio}::date-1 where id=${old.id}::uuid returning *`;
+   const [row]=await tx`insert into rondas.escalas_operacionais(unidade_id,posto_id,data_base,inicio_diurno,vigencia_inicio,vigencia_fim,tolerancia_min,equipe_alfa_id,equipe_bravo_id,equipe_charlie_id,equipe_delta_id) select unidade_id,posto_id,data_base,inicio_diurno,${b.vigencia_inicio}::date,null,${b.tolerancia_min},${ids[0]}::uuid,${ids[1]}::uuid,${ids[2]}::uuid,${ids[3]}::uuid from rondas.escalas_operacionais where id=${old.id}::uuid returning *`;
+   if(!row)throw new Fail(409,"Não foi possível criar a nova escala");
+   // Verify the actual effective schedule immediately before and at the handover.
+   const checks=await tx`select v.escala_id,v.configuracao from rondas.escalas_operacionais s cross join (values(interval '-1 second'),(interval '0 seconds')) d(delta) cross join lateral rondas.equipe_prevista_posto(s.posto_id,((s.vigencia_inicio+s.inicio_diurno) at time zone 'America/Sao_Paulo')+d.delta) v where s.id=${row.id}::uuid order by d.delta`;
+   if(checks.length!==2||checks[0].escala_id!==old.id||checks[1].escala_id!==row.id||checks.some(v=>v.configuracao!=="configurada"))throw new Fail(409,"Transição sem cobertura regular; operação revertida");
+   const {inicio_texto,...previous}=old;
+   await audit("encerrar_escala","escalas_operacionais",old.id,old.posto_id,{...closed,justificativa:b.justificativa.trim(),substituida_por:row.id},previous);
+   await audit("substituir_escala","escalas_operacionais",row.id,row.posto_id,{...row,justificativa:b.justificativa.trim(),substitui:old.id});
+   return {row,anterior:closed};
  }
  if(b.action==="encerrar_escala"){
    if(!uuid(b.escala_id)||!date(b.vigencia_fim)||b.vigencia_fim<today.dia||typeof b.justificativa!=="string"||b.justificativa.trim().length<10||b.justificativa.trim().length>1000)throw new Fail(400,"Informe data futura ou atual e justificativa de 10 a 1000 caracteres");
