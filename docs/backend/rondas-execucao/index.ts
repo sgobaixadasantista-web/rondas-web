@@ -26,6 +26,7 @@ Deno.serve(async req=>{
  const who=await auth.json();if(who.papel!=="campo")throw new Fail(403,"Acesso exclusivo de campo");
  const raw=await req.text();if(raw.length>900000)throw new Fail(413,"Requisição grande");
  let b;try{b=JSON.parse(raw)}catch{throw new Fail(400,"JSON inválido")}
+ if(!b||typeof b!=="object"||Array.isArray(b))throw new Fail(400,"JSON inválido");
  const sid=uuid(b.sessao_id),uid=uuid(who.user_id);
  const jwt=token.slice(7).split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
  const authSid=uuid(JSON.parse(atob(jwt.padEnd(Math.ceil(jwt.length/4)*4,"="))).session_id);
@@ -60,9 +61,9 @@ Deno.serve(async req=>{
  if(typeof b.jpeg!=="string"||b.jpeg.length>800000)throw new Fail(400,"Fotografia obrigatória");
  try{bytes=Uint8Array.from(atob(b.jpeg),x=>x.charCodeAt(0))}catch{throw new Fail(400,"Foto inválida")}
  if(bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes.at(-2)!==255||bytes.at(-1)!==217)throw new Fail(400,"JPEG inválido");
- photo=(pending?s.posto_id+"/":"")+rid+"/"+crypto.randomUUID()+".jpg";const up=await storage.upload(photo,bytes,{contentType:"image/jpeg",upsert:false});if(up.error)throw new Fail(502,"Falha no armazenamento");uploaded=photo;
+ photo=(pending?s.posto_id+"/":"")+rid+"/"+crypto.randomUUID()+".jpg";uploaded=photo;const up=await storage.upload(photo,bytes,{contentType:"image/jpeg",upsert:false});if(up.error)throw new Fail(502,"Falha no armazenamento");
  }
- const answers=b.respostas??{};
+ const answers=b.respostas??{};if(typeof answers!=="object"||Array.isArray(answers))throw new Fail(400,"Respostas inválidas");
  for(const item of p.checklist_snapshot?.items??[]){
  const value=answers[item.id];
  if(value===undefined||value===null||value===""){if(item.obrigatorio)throw new Fail(400,"Responda: "+item.pergunta);continue;}
@@ -104,7 +105,7 @@ Deno.serve(async req=>{
  const route=uuid(b.roteiro_id),o=(await options()).find(x=>x.roteiro_id===route);if(!o)throw new Fail(403,"Roteiro não autorizado para este posto");if(await running())throw new Fail(409,"Já existe ronda em andamento");
  const motivo=typeof b.motivo==="string"?b.motivo.trim():"";if(motivo.length>500||(!motivo&&await motivoObrigatorio()))throw new Fail(400,"Motivo inválido ou obrigatório");
  await tx`insert into rondas.rondas(id,posto_id,turno_operacional_id,dispositivo_id,roteiro_id,roteiro_versao_id,tipo,origem,solicitado_por,horario_previsto,prazo_inicio,prazo_conclusao,inicio_real,status,request_id,request_hash,motivo_solicitacao) values(${rid}::uuid,${s.posto_id}::uuid,${turn.id}::uuid,${s.dispositivo_id}::uuid,${o.roteiro_id}::uuid,${o.versao_id}::uuid,'extraordinaria','espontanea',${uid}::uuid,now(),now(),now()+make_interval(mins=>${o.duracao_prevista_min}::int),now(),'em_andamento',${requestId}::uuid,${hash},${motivo||null})`;
- if(!(await snapshot(rid,o.versao_id,null)).length)throw new Fail(409,"Ronda sem pontos");await audit("iniciar_ronda_extra","rondas",rid,{turno_id:turn.id});return {...await fullDetail(rid),repetido:false};
+ if((await snapshot(rid,o.versao_id,null)).length!==o.pontos)throw new Fail(409,"Roteiro alterado; atualize e tente novamente");await audit("iniciar_ronda_extra","rondas",rid,{turno_id:turn.id});return {...await fullDetail(rid),repetido:false};
  }
  const p=await pointAuthorized(uuid(b.ponto_id));if(await pendingInRound(p.id))throw new Fail(409,"Este ponto faz parte da ronda em andamento. Registre pela ronda.");
  await tx`insert into rondas.rondas(id,posto_id,turno_operacional_id,dispositivo_id,roteiro_id,roteiro_versao_id,tipo,origem,solicitado_por,horario_previsto,prazo_inicio,prazo_conclusao,inicio_real,termino_real,status,request_id,request_hash) values(${rid}::uuid,${s.posto_id}::uuid,${turn.id}::uuid,${s.dispositivo_id}::uuid,${p.roteiro_id}::uuid,${p.versao_id}::uuid,'extraordinaria','ponto_avulso',${uid}::uuid,now(),now(),now(),now(),now(),'concluida',${requestId}::uuid,${hash})`;
@@ -121,7 +122,7 @@ Deno.serve(async req=>{
  if(!turn)throw new Fail(409,"Inicie o turno primeiro");
  if(!(await tx`select id from rondas.turno_colaboradores where turno_operacional_id=${turn.id}::uuid and saida is null limit 1`).length)throw new Fail(409,"Confirme o efetivo presente");
  if(b.action==="start"){
- if(r.status==="em_andamento"&&r.turno_operacional_id===turn.id&&r.dispositivo_id===s.dispositivo_id)return detail();
+ if(r.status==="em_andamento"&&r.turno_operacional_id===turn.id&&r.dispositivo_id===s.dispositivo_id)return r.tipo==="extraordinaria"?fullDetail(rid):detail();
  if(!["programada","atrasada"].includes(r.status))throw new Fail(409,"Ronda indisponível");
  if(r.tipo==="programada"){if(!(await tx`select 1 where rondas.ronda_inicio_permitido(${rid}::uuid,${turn.id}::uuid,now())`).length)throw new Fail(409,"Ronda fora do período permitido para o turno atual");}else{if(r.origem!=="central"||r.inicio_real||(await tx`select 1 from rondas.rondas x join rondas.roteiro_postos rp on rp.roteiro_id=x.roteiro_id and rp.posto_id=x.posto_id and rp.ativo join rondas.roteiros rt on rt.id=x.roteiro_id and rt.ativo where x.id=${rid}::uuid and x.prazo_conclusao>=now()`).length===0)throw new Fail(409,"Ronda extraordinária indisponível");}
  if((await tx`select id from rondas.rondas where posto_id=${s.posto_id}::uuid and status='em_andamento'`).length)throw new Fail(409,"Já existe ronda em andamento");
@@ -141,5 +142,5 @@ Deno.serve(async req=>{
  }
  throw new Fail(400,"Ação inválida");
  });uploaded=null;return out(200,result);
- }catch(e:any){if(uploaded)await storage.remove([uploaded]).catch(()=>{});return out(e instanceof Fail?e.status:e?.code==="42501"?403:e?.code==="23505"?409:500,{error:e instanceof Fail?e.message:"Operação não concluída"});}
+ }catch(e:any){if(uploaded){try{const [linked]=await db`select exists(select 1 from rondas.ronda_registros where foto_path=${uploaded}) linked`;if(!linked.linked){const removed=await storage.remove([uploaded]);if(removed.error)console.error("rondas-execucao: compensation failed");}}catch{console.error("rondas-execucao: compensation deferred");}}return out(e instanceof Fail?e.status:e?.code==="42501"?403:e?.code==="23505"?409:500,{error:e instanceof Fail?e.message:"Operação não concluída"});}
 });
