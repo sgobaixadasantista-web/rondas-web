@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {situacao,resumo,movimentacoes} from '../lib/controle-turnos.mjs';
+const inicio='2026-11-29T10:00:00Z',now=Date.parse('2026-11-29T10:21:00Z');
+const base={configuracao:'configurada',inicio_previsto:inicio,tolerancia_min:20,efetivo:0,veiculos:0,veiculo_config:'obrigatorio'};
+test('tolerância e ausência de confirmação',()=>{assert.equal(situacao(base,Date.parse(inicio)+1200000),'Aguardando confirmação');assert.equal(situacao(base,now),'Sem confirmação');assert.equal(situacao({...base,configuracao:'sem_escala'},now),'Sem previsão válida')});
+test('veículo obrigatório, exceção e encerramento',()=>{const t={...base,turno_id:'1',turno_inicio_previsto:inicio,efetivo:1};assert.equal(situacao(t,now),'Veículo pendente');assert.equal(situacao({...t,veiculo_config:'sem_veiculo'},now),'Em operação');assert.equal(situacao({...t,veiculos:1},now),'Em operação');assert.equal(situacao({...t,efetivo:0},now),'Efetivo pendente');assert.equal(situacao({...t,fim:inicio},now),'Encerrado');assert.equal(situacao({...t,turno_inicio_previsto:'2026-11-28T22:00:00Z'},now),'Turno anterior em andamento')});
+test('resumo só considera efetivo em turno ativo',()=>{const a={...base,turno_id:'1',efetivo:2},b={...base,turno_id:'2',efetivo:1,veiculo_config:'sem_veiculo'},c={...base,turno_id:'3',fim:inicio,efetivo:9};assert.deepEqual(resumo([a,b,c,base],now),{previstos:4,ativos:2,semConfirmacao:1,efetivo:3,veiculosPendentes:1})});
+test('movimentações preservam entrada e saída sem inventar odômetro',()=>{const r=movimentacoes([{id:'c',nome_snapshot:'A',matricula_snapshot:'1',entrada:inicio,saida:'2026-11-29T12:00:00Z'}],[{id:'v',placa_snapshot:'TESTE',entrada:'2026-11-29T11:00:00Z',saida:'2026-11-29T13:00:00Z',odometro_inicial:0,odometro_final:null}]);assert.equal(r.length,4);assert.equal(r[1].descricao,'TESTE · 0 km');assert.equal(r[3].descricao,'TESTE · — km')});
