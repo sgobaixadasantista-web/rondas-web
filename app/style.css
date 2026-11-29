@@ -18,3 +18,6 @@
 @media(max-width:850px){.sidebar:not(.open){visibility:hidden;transition:transform .2s,visibility 0s .2s}.sidebar.open{visibility:visible;transition:transform .2s}}
 
 .audit-timeline{list-style:none;padding:0 0 0 12px;margin:16px 0;border-left:2px solid #dce4ed}.audit-timeline li{position:relative;display:grid;gap:5px;margin:0 0 16px;padding:0 0 12px 12px;border-bottom:1px solid #dce4ed}.audit-timeline li::before{content:'';position:absolute;left:-18px;top:5px;width:10px;height:10px;border-radius:50%;background:#0b2942}.audit-timeline span,.audit-timeline small{color:#52667a;font-size:12px}
+
+/* Escalas operacionais */
+.esc-shell{display:grid;gap:16px;min-width:0}.esc-shell .filters,.esc-shell .kpis,.esc-shell .pointtabs{margin-bottom:0}.esc-posts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}.esc-post{border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}.esc-post h2{font-size:16px;overflow-wrap:anywhere;margin-bottom:6px}.esc-post .toolbar{margin-bottom:10px}.esc-post button{margin-top:12px}.esc-modal{width:min(720px,100%)}.esc-modal textarea{font:inherit;padding:12px;border:1px solid #cbd5e1;border-radius:8px;resize:vertical;min-height:90px}.esc-shell .panel{min-width:0}.esc-shell td p{font-size:12px}.esc-shell .pointtabs button[aria-pressed=true]{background:var(--orange)}
