@@ -9,7 +9,7 @@ Deno.serve(async req=>{try{
  const auth=await fetch(Deno.env.get("SUPABASE_URL")+"/functions/v1/rondas-auth",{method:"POST",headers:{Authorization:token,apikey:Deno.env.get("SUPABASE_ANON_KEY")!,"Content-Type":"application/json"},body:JSON.stringify({action:"me"}),signal:AbortSignal.timeout(10000)});
  if(!auth.ok)return out(auth.status===401?401:403,{error:"Sessão inválida"});
  const who=await auth.json();if(!["admin","central"].includes(who.papel)||!uuid(who.user_id))return out(403,{error:"Acesso negado"});
- const raw=await req.text();if(raw.length>16000)return out(413,{error:"Requisição grande"});
+ const reader=req.body?.getReader();let size=0;const chunks:Uint8Array[]=[];if(reader){while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>16000){await reader.cancel();return out(413,{error:"Requisição grande"})}chunks.push(value)}}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}const raw=new TextDecoder().decode(bytes);
  let b;try{b=JSON.parse(raw)}catch{return out(400,{error:"JSON inválido"})}
  if(!["opcoes","listar","criar_equipe","criar_escala","calendario","encerrar_escala","editar_equipe"].includes(b?.action))return out(400,{error:"Ação inválida"});
  const result=await db.begin(async tx=>{
@@ -62,6 +62,9 @@ Deno.serve(async req=>{try{
  if(b.vigencia_inicio<today.dia||(b.vigencia_fim&&b.vigencia_fim<b.vigencia_inicio))throw new Fail(400,"Vigência deve começar hoje ou no futuro");
  const overlap=await tx`select id from rondas.escalas_operacionais where unidade_id=${unit.id}::uuid and posto_id is not distinct from ${posto}::uuid and daterange(vigencia_inicio,vigencia_fim,'[]') && daterange(${b.vigencia_inicio}::date,${b.vigencia_fim??null}::date,'[]')`;
  if(overlap.length)throw new Fail(409,"Já existe escala com vigência sobreposta neste escopo");
+ // Adjacent date ranges with different starting hours can overlap in actual time.
+ const transition=await tx`select id from rondas.escalas_operacionais where unidade_id=${unit.id}::uuid and posto_id is not distinct from ${posto}::uuid and inicio_diurno<>${b.inicio_diurno}::time and (vigencia_fim=${b.vigencia_inicio}::date-1 or vigencia_inicio=${b.vigencia_fim??null}::date+1)`;
+ if(transition.length)throw new Fail(409,"Mudança de horário entre vigências consecutivas requer planejamento da transição");
  const [row]=await tx`insert into rondas.escalas_operacionais(unidade_id,posto_id,data_base,inicio_diurno,vigencia_inicio,vigencia_fim,tolerancia_min,equipe_alfa_id,equipe_bravo_id,equipe_charlie_id,equipe_delta_id) values(${unit.id}::uuid,${posto}::uuid,${b.data_base}::date,${b.inicio_diurno}::time,${b.vigencia_inicio}::date,${b.vigencia_fim??null}::date,${b.tolerancia_min},${ids[0]}::uuid,${ids[1]}::uuid,${ids[2]}::uuid,${ids[3]}::uuid) returning *`;
  await audit("criar_escala","escalas_operacionais",row.id,posto,row);return {row};
  });return out(200,result);
