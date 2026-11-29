@@ -21,7 +21,7 @@ Deno.serve(async req=>{try{
  if(!uuid(b.unidade_id))throw new Fail(400,"Unidade inválida");
  const [unit]=await tx`select id from rondas.unidades where id=${b.unidade_id}::uuid`;if(!unit)throw new Fail(404,"Unidade indisponível");
  if(b.action==="listar"){
- const rows=await tx`select p.id posto_id,p.codigo,p.nome,p.tipo,p.veiculo_config,v.configuracao,v.equipe_codigo equipe_prevista,v.inicio_previsto,v.fim_previsto,e.tolerancia_min,t.id turno_id,t.inicio,t.fim,t.equipe_codigo_registrado,t.atraso_segundos,t.situacao_inicio,t.validacao_inicio,t.inicio_previsto turno_inicio_previsto,
+ const rows=await tx`select p.id posto_id,p.codigo,p.nome,p.tipo,p.veiculo_config,v.configuracao,v.equipe_codigo equipe_prevista,v.inicio_previsto,v.fim_previsto,e.tolerancia_min,e.efetivo_previsto,t.id turno_id,t.inicio,t.fim,t.equipe_codigo_registrado,t.atraso_segundos,t.situacao_inicio,t.validacao_inicio,t.inicio_previsto turno_inicio_previsto,
  (select count(*)::int from rondas.turno_colaboradores c where c.turno_operacional_id=t.id and c.saida is null) efetivo,
  (select count(*)::int from rondas.turno_veiculos tv where tv.turno_operacional_id=t.id and tv.saida is null) veiculos
  from rondas.postos p cross join lateral rondas.equipe_prevista_posto(p.id,now()) v left join rondas.escalas_operacionais e on e.id=v.escala_id
