@@ -11,7 +11,7 @@ Deno.serve(async req=>{try{
  const who=await auth.json();if(!["admin","central"].includes(who.papel)||!uuid(who.user_id))return out(403,{error:"Acesso negado"});
  const reader=req.body?.getReader();let size=0;const chunks:Uint8Array[]=[];if(reader){while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>16000){await reader.cancel();return out(413,{error:"Requisição grande"})}chunks.push(value)}}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}const raw=new TextDecoder().decode(bytes);
  let b;try{b=JSON.parse(raw)}catch{return out(400,{error:"JSON inválido"})}
- if(!["opcoes","listar","criar_equipe","criar_escala","calendario","encerrar_escala","editar_equipe"].includes(b?.action))return out(400,{error:"Ação inválida"});
+ if(!["opcoes","listar","criar_equipe","criar_escala","calendario","encerrar_escala","editar_equipe","auditoria"].includes(b?.action))return out(400,{error:"Ação inválida"});
  const result=await db.begin(async tx=>{
  const [profile]=await tx`select papel from rondas.perfis where user_id=${who.user_id}::uuid and ativo and papel in ('admin','central') for share`;
  if(!profile)throw new Fail(403,"Acesso negado");
@@ -19,6 +19,11 @@ Deno.serve(async req=>{try{
  if(!uuid(b.unidade_id))throw new Fail(400,"Unidade inválida");
  const [unit]=await tx`select id from rondas.unidades where id=${b.unidade_id}::uuid and ativo for update`;if(!unit)throw new Fail(404,"Unidade indisponível");
  if(b.action==="listar")return {equipes:await tx`select id,codigo,nome,ativo from rondas.equipes where unidade_id=${unit.id}::uuid order by codigo`,escalas:await tx`select e.*,p.codigo posto_codigo,a.nome alfa,b.nome bravo,c.nome charlie,d.nome delta from rondas.escalas_operacionais e left join rondas.postos p on p.id=e.posto_id join rondas.equipes a on a.id=e.equipe_alfa_id join rondas.equipes b on b.id=e.equipe_bravo_id join rondas.equipes c on c.id=e.equipe_charlie_id join rondas.equipes d on d.id=e.equipe_delta_id where e.unidade_id=${unit.id}::uuid order by e.vigencia_inicio desc`,previsoes:await tx`select p.id,p.codigo,c.* from rondas.postos p cross join lateral rondas.equipe_prevista_posto(p.id,clock_timestamp()) c where p.unidade_id=${unit.id}::uuid and p.ativo order by p.codigo`};
+ if(b.action==="auditoria"){
+ const page=b.page??1;if(!Number.isInteger(page)||page<1||page>10000)throw new Fail(400,"Página inválida");
+ const rows=await tx`select a.id,a.acao,a.entidade,a.entidade_id,a.origem,a.created_at,a.dados_anteriores,a.dados_novos,coalesce(p.codigo,eq.codigo,'Padrão da unidade') referencia,case when a.ator_id is null then 'Sistema' else coalesce(u.email,'Usuário indisponível') end ator from rondas.auditoria a left join rondas.equipes eq on a.entidade='equipes' and eq.id=a.entidade_id left join rondas.escalas_operacionais s on a.entidade='escalas_operacionais' and s.id=a.entidade_id left join rondas.postos p on p.id=s.posto_id left join auth.users u on u.id=a.ator_id where eq.unidade_id=${unit.id}::uuid or s.unidade_id=${unit.id}::uuid order by a.created_at desc,a.id desc limit 21 offset ${(page-1)*20}`;
+ return {rows:rows.slice(0,20),mais:rows.length>20};
+ }
  const audit=async(acao:string,entidade:string,id:string,posto:string|null,data:any,anterior:any=null)=>tx`insert into rondas.auditoria(ator_id,origem,acao,entidade,entidade_id,posto_id,dados_anteriores,dados_novos) values(${who.user_id}::uuid,${profile.papel},${acao},${entidade},${id}::uuid,${posto}::uuid,${anterior===null?null:tx.json(anterior)},${tx.json(data)})`;
  const date=(x:unknown):x is string=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"))&&new Date(x+"T00:00:00Z").toISOString().slice(0,10)===x;
  const [today]=await tx`select (now() at time zone 'America/Sao_Paulo')::date::text dia`;
