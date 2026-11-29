@@ -29,7 +29,7 @@ test('proxy escalas: acesso, origem e ações',async()=>{
  resetRoleCache();assert.equal((await proxy(req('listar'),'escalas',upstream('campo'))).status,403);assert.equal(calls.length,1);
  for(const role of ['admin','central']){
  resetRoleCache();calls=[];
- for(const action of ['opcoes','listar','calendario','criar_equipe','editar_equipe','criar_escala','encerrar_escala']){
+ for(const action of ['opcoes','listar','calendario','criar_equipe','editar_equipe','criar_escala','encerrar_escala','auditoria']){
  const r=await proxy(req(action),'escalas',upstream(role));assert.equal(r.status,200);assert.equal(calls.at(-1).body.action,action);assert.ok(calls.at(-1).url.endsWith('rondas-escalas'));assert.equal(calls.at(-1).authorization,'Bearer '+token);
  }
  }
