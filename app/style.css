@@ -48,3 +48,7 @@
 .monitor-expanded .leaflet-top.leaflet-left{left:auto;right:12px}
 .monitor-expanded .leaflet-top.leaflet-right{top:60px}
 .monitor-expanded .monitor-map{isolation:isolate}
+
+/* Card online no canto superior direito */
+.monitor-expanded .monitor-online-card{left:auto;right:16px;top:76px}
+.monitor-expanded .leaflet-top.leaflet-left{left:0;right:auto}
