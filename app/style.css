@@ -38,3 +38,13 @@
 .monitor-online-card strong{font-size:28px;line-height:1.1}
 .monitor-expanded .monitor-map-panel>.error{position:absolute;bottom:16px;left:16px;right:16px;z-index:3;background:white;padding:10px}
 @media(max-width:600px){.monitor-expanded-top{padding:0 12px}.monitor-expanded-top strong{font-size:13px}.monitor-online-card{left:56px}}
+
+/* Ajuste visual do modo expandido */
+.monitor-expanded .monitor-map-panel{max-width:none!important;box-shadow:none!important;border-radius:0!important}
+.monitor-expanded-top{background:#0B2942;color:#fff;border:0;box-shadow:0 2px 8px #0002}
+.monitor-expanded-top button{background:transparent;color:white;border:1px solid #ffffff55}
+.monitor-expanded .monitor-map{inset:60px 0 0!important;width:100%;height:auto!important}
+.monitor-expanded .monitor-online-card{top:76px;left:16px;border-left:4px solid #F58220;min-width:150px;z-index:1100}
+.monitor-expanded .leaflet-top.leaflet-left{left:auto;right:12px}
+.monitor-expanded .leaflet-top.leaflet-right{top:60px}
+.monitor-expanded .monitor-map{isolation:isolate}
